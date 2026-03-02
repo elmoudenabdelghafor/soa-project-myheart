@@ -1,0 +1,401 @@
+version: '3.8'
+
+networks:
+  gateway_network:
+    driver: bridge
+  internal_network:
+    driver: bridge
+
+volumes:
+  pg_patient_data:
+  pg_appointment_data:
+  pg_medical_data:
+  pg_billing_data:
+  pg_doctor_data:
+  pg_auth_data:
+  mongo_medical_data:
+  mongo_pharmacy_data:
+  mongo_laboratory_data:
+  mongo_notification_data:
+  redis_data:
+  rabbitmq_data:
+  minio_data:
+
+
+services:
+  # ==========================================
+  # Infrastructure Components
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    networks:
+      - internal_network
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    # Exposing only for debug if needed, but per spec limited to internal mostly. 
+    # Not mapping to host prevents external access.
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    networks:
+      - internal_network
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio
+    container_name: minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: root
+      MINIO_ROOT_PASSWORD: password123
+    networks:
+      - internal_network
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # Database Instances
+  # ==========================================
+  postgres-patient:
+    image: postgres:16-alpine
+    container_name: postgres-patient
+    environment:
+      POSTGRES_USER: patient_user
+      POSTGRES_PASSWORD: patient_password
+      POSTGRES_DB: patient_db
+    networks:
+      - internal_network
+    volumes:
+      - pg_patient_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U patient_user -d patient_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-appointment:
+    image: postgres:16-alpine
+    container_name: postgres-appointment
+    environment:
+      POSTGRES_USER: appointment_user
+      POSTGRES_PASSWORD: appointment_password
+      POSTGRES_DB: appointment_db
+    networks:
+      - internal_network
+    volumes:
+      - pg_appointment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U appointment_user -d appointment_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-medical:
+    image: postgres:16-alpine
+    container_name: postgres-medical
+    environment:
+      POSTGRES_USER: medical_user
+      POSTGRES_PASSWORD: medical_password
+      POSTGRES_DB: medical_db
+    networks:
+      - internal_network
+    volumes:
+      - pg_medical_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U medical_user -d medical_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-billing:
+    image: postgres:16-alpine
+    container_name: postgres-billing
+    environment:
+      POSTGRES_USER: billing_user
+      POSTGRES_PASSWORD: billing_password
+      POSTGRES_DB: billing_db
+    networks:
+      - internal_network
+    volumes:
+      - pg_billing_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U billing_user -d billing_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-doctor:
+    image: postgres:16-alpine
+    container_name: postgres-doctor
+    environment:
+      POSTGRES_USER: doctor_user
+      POSTGRES_PASSWORD: doctor_password
+      POSTGRES_DB: doctor_db
+    networks:
+      - internal_network
+    volumes:
+      - pg_doctor_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U doctor_user -d doctor_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-auth:
+    image: postgres:16-alpine
+    container_name: postgres-auth
+    environment:
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: keycloak
+    networks:
+      - internal_network
+    volumes:
+      - pg_auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U keycloak -d keycloak" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-medical:
+    image: mongo:7
+    container_name: mongo-medical
+    networks:
+      - internal_network
+    volumes:
+      - mongo_medical_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-pharmacy:
+    image: mongo:7
+    container_name: mongo-pharmacy
+    networks:
+      - internal_network
+    volumes:
+      - mongo_pharmacy_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-laboratory:
+    image: mongo:7
+    container_name: mongo-laboratory
+    networks:
+      - internal_network
+    volumes:
+      - mongo_laboratory_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-notification:
+    image: mongo:7
+    container_name: mongo-notification
+    networks:
+      - internal_network
+    volumes:
+      - mongo_notification_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # API Gateway
+  # ==========================================
+  api-gateway:
+    image: kong:3.5-ubuntu
+    container_name: api-gateway
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /opt/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001, 0.0.0.0:8444 ssl
+    volumes:
+      - ./api-gateway/kong.yml:/opt/kong/kong.yml
+    ports:
+      - "8000:8000"
+      - "8443:8443"
+    networks:
+      - internal_network
+      - gateway_network
+
+  # ==========================================
+  # Microservices
+  # ==========================================
+  auth-service:
+    build:
+      context: ./auth-service
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres-auth
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: password
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    networks:
+      - internal_network
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+
+  patient-service:
+    build:
+      context: ./patient-service
+    networks:
+      - internal_network
+    depends_on:
+      postgres-patient:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    deploy:
+      replicas: 2
+
+  appointment-service:
+    build:
+      context: ./appointment-service
+    networks:
+      - internal_network
+    depends_on:
+      postgres-appointment:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    deploy:
+      replicas: 2
+
+  medical-record-service:
+    build:
+      context: ./medical-record-service
+    container_name: medical-record-service
+    networks:
+      - internal_network
+    depends_on:
+      postgres-medical:
+        condition: service_healthy
+      mongo-medical:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  billing-service:
+    build:
+      context: ./billing-service
+    container_name: billing-service
+    networks:
+      - internal_network
+    depends_on:
+      postgres-billing:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  pharmacy-service:
+    build:
+      context: ./pharmacy-service
+    container_name: pharmacy-service
+    networks:
+      - internal_network
+    depends_on:
+      mongo-pharmacy:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  laboratory-service:
+    build:
+      context: ./laboratory-service
+    container_name: laboratory-service
+    networks:
+      - internal_network
+    depends_on:
+      mongo-laboratory:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  doctor-staff-service:
+    build:
+      context: ./doctor-staff-service
+    container_name: doctor-staff-service
+    networks:
+      - internal_network
+    depends_on:
+      postgres-doctor:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: ./notification-service
+    container_name: notification-service
+    networks:
+      - internal_network
+    depends_on:
+      mongo-notification:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: frontend
+    ports:
+      - "5173:80"
+    networks:
+      - internal_network
+      - gateway_network
+    depends_on:
+      api-gateway:
+        condition: service_started
